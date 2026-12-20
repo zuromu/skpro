@@ -1,9 +1,11 @@
 """Tests for quantile-parameterized distributions."""
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from skpro.distributions.qpd import QPD_B, QPD_S, QPD_U
+from skpro.distributions.qpd_empirical import QPD_Empirical
 from skpro.tests.test_switch import run_test_for_class
 
 
@@ -76,3 +78,27 @@ def test_qpd_u_simple_use():
     )
 
     qpd.mean()
+
+
+@pytest.mark.skipif(
+    not run_test_for_class(QPD_Empirical),
+    reason="run test only if softdeps are present and incrementally (if requested)",
+)
+def test_qpd_empirical_weights_per_instance():
+    """Test that weights use each instance's own quantile levels."""
+    idx = pd.MultiIndex.from_tuples(
+        [(0.2, 0), (0.5, 0), (0.6, 0), (0.5, 1), (0.9, 1)],
+        names=["alpha", "sample"],
+    )
+    quantiles = pd.DataFrame({"a": [0.0, 10.0, 20.0, 0.0, 10.0]}, index=idx)
+
+    both = QPD_Empirical(quantiles, index=pd.RangeIndex(2), columns=pd.Index(["a"]))
+    only0 = QPD_Empirical(
+        quantiles.loc[(slice(None), 0), :],
+        index=pd.RangeIndex(1),
+        columns=pd.Index(["a"]),
+    )
+
+    # instance 0 has levels 0.2, 0.5, 0.6, so its weights are 0.35, 0.2, 0.45
+    np.testing.assert_allclose(both.mean().values.ravel()[0], 11.0)
+    np.testing.assert_allclose(only0.mean().values.ravel()[0], 11.0)

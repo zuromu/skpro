@@ -99,22 +99,35 @@ class QPD_Empirical(Empirical):
 
     def _get_empirical_weighted_sample(self, empirical_spl):
         """Compute quantile weights for empirical distribution."""
-        alphas = empirical_spl.index.get_level_values(0).unique()
-        alpha_sorted = sorted(alphas)
+        index = empirical_spl.index
+        empirical_spl_weights = pd.Series(index=index, dtype=float)
 
-        # obtain alpha weights for empirical distr such that we take the nearest
-        # available quantile prob (the cum weights match the chosen quantile prob)
-        alpha_np = np.array(alpha_sorted)
-        alpha_diff = np.diff(alpha_np)
-        alpha_diff2 = np.repeat(alpha_diff, 2) / 2
-        weight_double = np.concatenate([[alpha_np[0]], alpha_diff2, [1 - alpha_np[-1]]])
-        weight_double2 = weight_double.reshape(-1, 2)
-        weights = weight_double2.sum(axis=1)
+        # the quantile levels can differ between instances, so compute the
+        # weights of each instance from its own levels only
+        if index.nlevels > 1:
+            instances = empirical_spl.groupby(level=list(range(1, index.nlevels)))
+        else:
+            instances = [(None, empirical_spl)]
 
-        # obtain weights per empirical sample
-        empirical_spl_weights = pd.Series(index=empirical_spl.index)
-        for i, a in enumerate(alpha_sorted):
-            empirical_spl_weights.loc[a] = weights[i]
+        for _, instance in instances:
+            alphas = instance.index.get_level_values(0)
+            alpha_sorted = sorted(alphas.unique())
+
+            # obtain alpha weights for empirical distr such that we take the
+            # nearest available quantile prob (the cum weights match the chosen
+            # quantile prob)
+            alpha_np = np.array(alpha_sorted)
+            alpha_diff = np.diff(alpha_np)
+            alpha_diff2 = np.repeat(alpha_diff, 2) / 2
+            weight_double = np.concatenate(
+                [[alpha_np[0]], alpha_diff2, [1 - alpha_np[-1]]]
+            )
+            weight_double2 = weight_double.reshape(-1, 2)
+            weights = weight_double2.sum(axis=1)
+
+            # assign the weights to the rows of this instance
+            for a, w in zip(alpha_sorted, weights):
+                empirical_spl_weights.loc[instance.index[alphas == a]] = w
 
         return empirical_spl_weights
 
