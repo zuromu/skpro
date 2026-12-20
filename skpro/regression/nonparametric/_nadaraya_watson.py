@@ -353,13 +353,25 @@ class NadarayaWatsonCDE(BaseProbaRegressor):
         Returns
         -------
         dists : np.ndarray, shape (n, m)
+
+        Notes
+        -----
+        Differences are computed directly instead of through the expanded
+        quadratic form ``|a|^2 - 2 a.b + |b|^2``. With features that have a
+        large offset, the terms of the expansion are much larger than their
+        sum, and distinct points collapse to distance zero.
         """
-        A_sq = np.sum(A**2, axis=1, keepdims=True)
-        B_sq = np.sum(B**2, axis=1, keepdims=True)
-        cross = A @ B.T
-        dist_sq = A_sq - 2 * cross + B_sq.T
-        dist_sq = np.maximum(dist_sq, 0)
-        return np.sqrt(dist_sq)
+        A = np.asarray(A, dtype=float)
+        B = np.asarray(B, dtype=float)
+        n, d = A.shape
+        m = B.shape[0]
+        dists = np.empty((n, m))
+        # row blocks keep the (block, m, d) temporary at about 64 MB
+        block = max(1, 2**23 // max(m * d, 1))
+        for start in range(0, n, block):
+            diff = A[start : start + block, None, :] - B[None, :, :]
+            dists[start : start + block] = np.sqrt(np.sum(diff * diff, axis=-1))
+        return dists
 
     @classmethod
     def get_test_params(cls, parameter_set="default"):
