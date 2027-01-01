@@ -91,7 +91,7 @@ class NGBoostRegressor(BaseProbaRegressor, NGBoostAdapter):
     _tags = {
         "authors": ["ShreeshaM07"],
         "maintainers": ["ShreeshaM07"],
-        "python_dependencies": "ngboost",
+        "python_dependencies": "ngboost>=0.5.6",
         "tests:vm": True,
     }
 

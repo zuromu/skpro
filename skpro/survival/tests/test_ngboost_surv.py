@@ -29,3 +29,13 @@ def test_ngboost_survival_natural_gradient():
         y_pred[natural_gradient] = est.predict(X).values
 
     assert not np.allclose(y_pred[True], y_pred[False])
+
+
+def test_ngboost_survival_requires_numpy2_compatible_ngboost():
+    """ngboost < 0.5.6 uses linalg.solve in a way incompatible with numpy 2.x."""
+    from packaging.requirements import Requirement
+
+    req = Requirement(NGBoostSurvival.get_class_tag("python_dependencies"))
+    assert req.name == "ngboost"
+    assert req.specifier.contains("0.5.6")
+    assert not req.specifier.contains("0.5.1")
